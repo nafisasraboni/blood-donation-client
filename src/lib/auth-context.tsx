@@ -2,18 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
 import { getSession, signOut as apiSignOut } from "./api";
-
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  avatar?: string;
-  bloodGroup?: string;
-  district?: string;
-  upazila?: string;
-  role: "donor" | "volunteer" | "admin";
-  status: "active" | "blocked";
-}
+import type { AuthUser } from "./types";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -40,8 +29,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let active = true;
+    getSession()
+      .then((sessionUser) => {
+        if (!active) return;
+        setUser(sessionUser);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUser(null);
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const logout = useCallback(async () => {
     await apiSignOut();
