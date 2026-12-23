@@ -3,127 +3,297 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiJson } from "@/lib/api";
-import { RequireAuth } from "@/components/require-auth";
-import { BLOOD_GROUPS, DISTRICTS, UPAZILAS } from "@/lib/geo-data";
-import { Button, Card, CardContent, Input, Label, Select, Spinner, Textarea } from "@/components/ui";
+import { useAuth } from "@/lib/auth-context";
+import { BLOOD_GROUPS, DISTRICTS } from "@/lib/geo-data";
+import { getUpazilaOptions } from "@/lib/geo";
+import {
+  Button,
+  ButtonLink,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  PageHeader,
+  Select,
+  Spinner,
+  Textarea,
+} from "@/components/ui";
+import type { DonationRequest } from "@/lib/types";
 
-export default function EditDonationRequestPage() {
-  return <RequireAuth><EditForm /></RequireAuth>;
+interface EditForm {
+  recipientName: string;
+  recipientDistrict: string;
+  recipientUpazila: string;
+  hospitalName: string;
+  fullAddress: string;
+  bloodGroup: string;
+  donationDate: string;
+  donationTime: string;
+  requestMessage: string;
 }
 
-function EditForm() {
+export default function EditDonationRequestPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [form, setForm] = useState<any>(null);
+  const { user } = useAuth();
+  const [doc, setDoc] = useState<DonationRequest | null>(null);
+  const [form, setForm] = useState<EditForm | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    apiJson<{ data: any }>(`/api/donation-requests/${id}`)
-      .then((d) => setForm(d.data))
-      .catch(() => setError("Could not load the donation request"));
+    let active = true;
+    apiJson<{ data: DonationRequest }>(`/api/donation-requests/${id}`)
+      .then((response) => {
+        if (!active) return;
+        const request = response.data;
+        setDoc(request);
+        setForm({
+          recipientName: request.recipientName || "",
+          recipientDistrict: request.recipientDistrict || "",
+          recipientUpazila: request.recipientUpazila || "",
+          hospitalName: request.hospitalName || "",
+          fullAddress: request.fullAddress || "",
+          bloodGroup: request.bloodGroup || "",
+          donationDate: request.donationDate || "",
+          donationTime: request.donationTime || "",
+          requestMessage: request.requestMessage || "",
+        });
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Could not load the donation request");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  if (!form) return <Spinner />;
+  const setField = <K extends keyof EditForm>(field: K, value: EditForm[K]) => {
+    setForm((current) => (current ? { ...current, [field]: value } : current));
+  };
 
-  const set = (k: string, v: string) => setForm((f: any) => ({ ...f, [k]: v }));
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form) return;
     setBusy(true);
     setError("");
     try {
       await apiJson(`/api/donation-requests/${id}`, {
         method: "PATCH",
-        body: JSON.stringify({
-          recipientName: form.recipientName,
-          recipientDistrict: form.recipientDistrict,
-          recipientUpazila: form.recipientUpazila,
-          hospitalName: form.hospitalName,
-          fullAddress: form.fullAddress,
-          bloodGroup: form.bloodGroup,
-          donationDate: form.donationDate,
-          donationTime: form.donationTime,
-          requestMessage: form.requestMessage,
-        }),
+        body: JSON.stringify(form),
       });
-      router.push("/dashboard/my-donation-requests");
+      router.push(
+        user?.role === "donor"
+          ? "/dashboard/my-donation-requests"
+          : "/dashboard/all-blood-donation-request"
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed");
       setBusy(false);
     }
   };
 
+  if (loading) return <Spinner />;
+
+  if (error || !doc || !form) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <Card>
+          <CardContent className="py-10 text-center">
+            <p className="text-sm text-red-600">{error || "Could not load the donation request."}</p>
+            <ButtonLink href="/dashboard" variant="outline" className="mt-4">
+              Back to dashboard
+            </ButtonLink>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const canEdit = user?.role === "admin" || (user?.role === "donor" && doc.requesterId === user.id);
+  if (!canEdit) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <Card>
+          <CardContent className="py-10 text-center">
+            <h1 className="text-xl font-semibold text-slate-900">Permission required</h1>
+            <p className="mt-2 text-sm text-slate-600">
+              You do not have permission to edit this donation request.
+            </p>
+            <ButtonLink href="/dashboard" variant="outline" className="mt-4">
+              Back to dashboard
+            </ButtonLink>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="mb-6 text-2xl font-bold text-slate-900">Edit Donation Request</h1>
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        title="Edit Donation Request"
+        subtitle="Update the request details and save your changes."
+      />
+
       <Card>
+        <CardHeader>
+          <CardTitle>Request details</CardTitle>
+        </CardHeader>
         <CardContent>
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label>Requester name</Label>
-                <Input value={form.requesterName} readOnly />
+                <Input value={doc.requesterName} readOnly disabled />
               </div>
               <div>
                 <Label>Requester email</Label>
-                <Input value={form.requesterEmail} readOnly />
+                <Input value={doc.requesterEmail} readOnly disabled />
               </div>
             </div>
+
             <div>
-              <Label>Recipient name</Label>
-              <Input required value={form.recipientName} onChange={(e) => set("recipientName", e.target.value)} />
+              <Label htmlFor="edit-recipient-name">Recipient name</Label>
+              <Input
+                id="edit-recipient-name"
+                required
+                value={form.recipientName}
+                onChange={(event) => setField("recipientName", event.target.value)}
+              />
             </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label>Recipient district</Label>
-                <Select required value={form.recipientDistrict} onChange={(e) => { set("recipientDistrict", e.target.value); set("recipientUpazila", ""); }}>
+                <Label htmlFor="edit-recipient-district">Recipient district</Label>
+                <Select
+                  id="edit-recipient-district"
+                  required
+                  value={form.recipientDistrict}
+                  onChange={(event) => {
+                    setField("recipientDistrict", event.target.value);
+                    setField("recipientUpazila", "");
+                  }}
+                >
                   <option value="">Select district</option>
-                  {DISTRICTS.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+                  {DISTRICTS.map((district) => (
+                    <option key={district.id} value={district.name}>
+                      {district.name}
+                    </option>
+                  ))}
                 </Select>
               </div>
+
               <div>
-                <Label>Recipient upazila</Label>
-                <Select required value={form.recipientUpazila} onChange={(e) => set("recipientUpazila", e.target.value)} disabled={!form.recipientDistrict}>
+                <Label htmlFor="edit-recipient-upazila">Recipient upazila</Label>
+                <Select
+                  id="edit-recipient-upazila"
+                  required
+                  value={form.recipientUpazila}
+                  onChange={(event) => setField("recipientUpazila", event.target.value)}
+                  disabled={!form.recipientDistrict}
+                >
                   <option value="">Select upazila</option>
-                  {(UPAZILAS[DISTRICTS.find((d) => d.name === form.recipientDistrict)?.id || ""] || []).map((u) => (
-                    <option key={u} value={u}>{u}</option>
+                  {getUpazilaOptions(form.recipientDistrict, form.recipientUpazila).map((upazila) => (
+                    <option key={upazila} value={upazila}>
+                      {upazila}
+                    </option>
                   ))}
                 </Select>
               </div>
             </div>
+
             <div>
-              <Label>Hospital name</Label>
-              <Input required value={form.hospitalName} onChange={(e) => set("hospitalName", e.target.value)} />
+              <Label htmlFor="edit-hospital">Hospital name</Label>
+              <Input
+                id="edit-hospital"
+                required
+                value={form.hospitalName}
+                onChange={(event) => setField("hospitalName", event.target.value)}
+              />
             </div>
+
             <div>
-              <Label>Full address line</Label>
-              <Input required value={form.fullAddress} onChange={(e) => set("fullAddress", e.target.value)} />
+              <Label htmlFor="edit-address">Full address</Label>
+              <Input
+                id="edit-address"
+                required
+                value={form.fullAddress}
+                onChange={(event) => setField("fullAddress", event.target.value)}
+              />
             </div>
+
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <Label>Blood group</Label>
-                <Select required value={form.bloodGroup} onChange={(e) => set("bloodGroup", e.target.value)}>
-                  {BLOOD_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+                <Label htmlFor="edit-blood-group">Blood group</Label>
+                <Select
+                  id="edit-blood-group"
+                  required
+                  value={form.bloodGroup}
+                  onChange={(event) => setField("bloodGroup", event.target.value)}
+                >
+                  <option value="">Select blood group</option>
+                  {BLOOD_GROUPS.map((group) => (
+                    <option key={group} value={group}>
+                      {group}
+                    </option>
+                  ))}
                 </Select>
               </div>
+
               <div>
-                <Label>Donation date</Label>
-                <Input required type="date" value={form.donationDate} onChange={(e) => set("donationDate", e.target.value)} />
+                <Label htmlFor="edit-date">Donation date</Label>
+                <Input
+                  id="edit-date"
+                  type="date"
+                  required
+                  value={form.donationDate}
+                  onChange={(event) => setField("donationDate", event.target.value)}
+                />
               </div>
+
               <div>
-                <Label>Donation time</Label>
-                <Input required type="time" value={form.donationTime} onChange={(e) => set("donationTime", e.target.value)} />
+                <Label htmlFor="edit-time">Donation time</Label>
+                <Input
+                  id="edit-time"
+                  type="time"
+                  required
+                  value={form.donationTime}
+                  onChange={(event) => setField("donationTime", event.target.value)}
+                />
               </div>
             </div>
+
             <div>
-              <Label>Request message</Label>
-              <Textarea required value={form.requestMessage} onChange={(e) => set("requestMessage", e.target.value)} />
+              <Label htmlFor="edit-message">Request message</Label>
+              <Textarea
+                id="edit-message"
+                required
+                rows={5}
+                value={form.requestMessage}
+                onChange={(event) => setField("requestMessage", event.target.value)}
+              />
             </div>
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <div className="flex gap-3">
-              <Button type="submit" disabled={busy}>{busy ? "Updating…" : "Update donation request"}</Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+
+            {error && (
+              <p role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {error}
+              </p>
+            )}
+
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => router.back()} disabled={busy}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Updating…" : "Update Donation Request"}
+              </Button>
             </div>
           </form>
         </CardContent>
