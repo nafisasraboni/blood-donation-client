@@ -77,7 +77,7 @@ export function Footer() {
       </div>
 
       <div className="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
-        © {new Date().getFullYear()} LifeDrop · A Blood Donation Platform · Crafted with care by Nafisa Tabassum Sraboni
+        © 2026 LifeDrop · A Blood Donation Platform · Crafted with care by Nafisa Tabassum Sraboni
       </div>
     </footer>
   );

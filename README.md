@@ -2,7 +2,7 @@
 
 A full-stack blood donation application that connects donors, recipients, volunteers, and administrators across Bangladesh.
 
-- **Frontend (live):** https://blood.sraboni.dev
+- **Frontend (live):** https://lifedrop.sraboni.dev
 - **Backend API (live):** https://api.blood.sraboni.dev
 - **Client repository:** https://github.com/nafisasraboni/blood-donation-client
 - **Server repository:** https://github.com/nafisasraboni/blood-donation-server
@@ -113,4 +113,4 @@ npm run build
 npm run start
 ```
 
-For Cloudflare Pages, deploy through the Cloudflare Next.js adapter (OpenNext) or a supported Next.js runtime, with the two public environment variables configured in the host dashboard. The API must be deployed separately with CORS and BetterAuth URLs pointing to `https://blood.sraboni.dev` and `https://api.blood.sraboni.dev`.
+For Cloudflare Pages, deploy through the Cloudflare Next.js adapter (OpenNext) or a supported Next.js runtime, with the two public environment variables configured in the host dashboard. The API must be deployed separately with CORS and BetterAuth URLs pointing to `https://lifedrop.sraboni.dev` and `https://api.blood.sraboni.dev`.

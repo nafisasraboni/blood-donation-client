@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   User,
@@ -18,7 +18,6 @@ import { useAuth } from "@/lib/auth-context";
 import { RequireAuth } from "@/components/require-auth";
 import { Brand } from "@/components/brand";
 import { Avatar, Badge, Button } from "@/components/ui";
-import { cn } from "@/lib/utils";
 
 interface NavItem {
   href: string;
@@ -50,7 +49,6 @@ const roleLinks: Record<string, NavItem[]> = {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
-  const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -69,9 +67,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [open]);
 
   const links = user ? [...commonLinks, ...(roleLinks[user.role] || [])] : commonLinks;
-
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   const handleLogout = async () => {
     await logout();
@@ -94,18 +89,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Dashboard navigation">
         {links.map((item) => {
-          const active = isActive(item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setOpen(false)}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                active
-                  ? "bg-red-600 text-white shadow-sm"
-                  : "text-slate-300 hover:bg-slate-900 hover:text-white"
-              )}
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-900 hover:text-white"
             >
               <item.icon size={18} />
               {item.label}
