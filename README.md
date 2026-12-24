@@ -12,14 +12,10 @@ A full-stack blood donation application that connects donors, recipients, volunt
 
 LifeDrop makes it easy to find active blood donors by blood group and location, publish blood donation requests with hospital and schedule details, respond to requests, and manage the whole process with role-based access control. The platform also accepts community funding through SSLCommerz and includes an AI-powered blood donation assistant.
 
-## Admin Credentials
+## Admin Account
 
-| Field | Value |
-| --- | --- |
-| Email | `admin@blooddonation.dev` |
-| Password | `Admin@2026` |
-
-> Change the password before using this project outside the assignment environment. The admin account is created from the server repository with `npm run seed:admin`.
+The admin account is seeded from the server repository with `npm run seed:admin`.
+Credentials are supplied through `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables and are not stored in this repository. Set a strong, unique password before deploying.
 
 ## Key Features
 
